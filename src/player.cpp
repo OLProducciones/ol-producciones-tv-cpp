@@ -3,6 +3,7 @@
 #include <mfapi.h>
 #include <mfidl.h>
 #include <mferror.h>
+#include <evr.h>
 #include <new>
 
 namespace tv {

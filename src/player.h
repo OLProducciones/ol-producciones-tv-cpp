@@ -1,6 +1,7 @@
 #pragma once
 // Reproductor de la TV: Media Foundation, sin dependencias externas.
 // Función propia de Ol Producciones TV.
+#include <windows.h>
 #include <string>
 
 namespace tv {
