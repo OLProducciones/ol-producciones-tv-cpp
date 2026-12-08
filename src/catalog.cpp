@@ -84,16 +84,52 @@ int Cargar(const std::wstring& rutaArchivo) {
         sec.nombre = Campo(s, p, "n");
         size_t items = s.find("\"items\"", p);
         if (sec.id.empty() || items == std::string::npos) { i = p + 4; continue; }
-        size_t fin = s.find(']', items);
+        size_t abre = s.find('[', items);
+        if (abre == std::string::npos) break;
+        // Fin del arreglo respetando comillas, escapes y profundidad: las URLs
+        // pueden traer corchetes y llaves dentro del texto.
+        size_t fin = std::string::npos;
+        {
+            int prof = 0; bool enTexto = false, esc = false;
+            for (size_t j = abre; j < s.size(); j++) {
+                char c = s[j];
+                if (enTexto) {
+                    if (esc) esc = false;
+                    else if (c == '\\') esc = true;
+                    else if (c == '"') enTexto = false;
+                    continue;
+                }
+                if (c == '"') { enTexto = true; continue; }
+                if (c == '[' || c == '{') prof++;
+                else if (c == ']' || c == '}') {
+                    prof--;
+                    if (prof == 0) { fin = j; break; }
+                }
+            }
+        }
         if (fin == std::string::npos) break;
         int ns = (int)g_secciones.size();
         g_secciones.push_back(sec);
-        size_t k = items;
+        // Objetos del arreglo: cada canal está entre llaves a profundidad 1.
+        size_t k = abre;
         while (true) {
             k = s.find('{', k);
             if (k == std::string::npos || k > fin) break;
-            size_t cierre = s.find('}', k);
-            if (cierre == std::string::npos || cierre > fin) break;
+            int prof = 1; bool enTexto = false, esc = false;
+            size_t cierre = std::string::npos;
+            for (size_t j = k + 1; j < fin; j++) {
+                char c = s[j];
+                if (enTexto) {
+                    if (esc) esc = false;
+                    else if (c == '\\') esc = true;
+                    else if (c == '"') enTexto = false;
+                    continue;
+                }
+                if (c == '"') { enTexto = true; continue; }
+                if (c == '{') prof++;
+                else if (c == '}') { prof--; if (prof == 0) { cierre = j; break; } }
+            }
+            if (cierre == std::string::npos) break;
             Canal c; c.seccion = ns;
             c.titulo = Campo(s, k, "t");
             c.pais = Campo(s, k, "p");
