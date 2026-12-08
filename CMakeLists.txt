@@ -10,7 +10,7 @@ add_executable(oltv WIN32
     src/update.cpp
 )
 target_link_libraries(oltv PRIVATE
-    ole32 oleaut32 uuid mfplat mf mfreadwrite mfuuid avrt comctl32 shell32 propsys wininet
+    ole32 oleaut32 uuid mfplat mf mfreadwrite mfuuid evr avrt comctl32 shell32 propsys wininet
 )
 target_compile_definitions(oltv PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX)
 if(MSVC)
