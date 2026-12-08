@@ -3,14 +3,12 @@
 #include <mfapi.h>
 #include <mfidl.h>
 #include <mferror.h>
-#include <evr.h>
 #include <new>
 
 namespace tv {
 
 static IMFMediaSession* g_sesion = nullptr;
 static IMFMediaSource* g_fuente = nullptr;
-static IMFVideoDisplayControl* g_video = nullptr;
 static IMFSimpleAudioVolume* g_vol = nullptr;
 static bool g_sonando = false;
 static bool g_pausa = false;
@@ -58,7 +56,6 @@ void Cerrar() {
 static void Limpiar() {
     if (g_sesion) { g_sesion->Close(); g_sesion->Release(); g_sesion = nullptr; }
     if (g_fuente) { g_fuente->Shutdown(); g_fuente->Release(); g_fuente = nullptr; }
-    if (g_video) { g_video->Release(); g_video = nullptr; }
     if (g_vol) { g_vol->Release(); g_vol = nullptr; }
     g_sonando = false; g_pausa = false;
 }
@@ -124,7 +121,6 @@ bool Reproducir(const std::wstring& url, HWND ventanaVideo, std::wstring& error)
     PROPVARIANT vacio; PropVariantInit(&vacio);
     if (FAILED(g_sesion->Start(&GUID_NULL, &vacio))) { error = L"El canal no arrancó."; Limpiar(); return false; }
     // Controles de video y volumen
-    MFGetService(g_sesion, MR_VIDEO_RENDER_SERVICE, IID_PPV_ARGS(&g_video));
     MFGetService(g_sesion, MR_POLICY_VOLUME_SERVICE, IID_PPV_ARGS(&g_vol));
     if (g_vol) {
         g_vol->SetMute(g_mute);
