@@ -1,5 +1,6 @@
 // Auto-actualización de la TV C++ con WinINet. Sin dependencias externas.
 #include "update.h"
+#include "player.h"
 #include <windows.h>
 #include <wininet.h>
 #include <thread>
@@ -47,32 +48,30 @@ static std::string Descargar(const wchar_t* url) {
 
 static std::function<void(const std::wstring&, const std::wstring&)> g_avisar;
 
-static void Revisar() {
-    std::string json = Descargar(L"https://api.github.com/repos/OLProducciones/ol-producciones-tv-cpp/releases/latest");
-    if (json.empty()) return; // sin internet o sin releases; se intenta en la próxima vuelta
-    size_t pos = json.find("\"tag_name\"");
-    if (pos == std::string::npos) return;
-    pos = json.find('"', pos + 10);
-    if (pos == std::string::npos) return;
+static std::string CampoJson(const std::string& json, const char* nombre) {
+    std::string clave = std::string("\"") + nombre + "\"";
+    size_t pos = json.find(clave);
+    if (pos == std::string::npos) return "";
+    pos = json.find('"', pos + clave.size());
+    if (pos == std::string::npos) return "";
     size_t fin = json.find('"', pos + 1);
-    if (fin == std::string::npos) return;
-    std::string tag = json.substr(pos + 1, fin - pos - 1);
+    if (fin == std::string::npos) return "";
+    return json.substr(pos + 1, fin - pos - 1);
+}
+
+static void Revisar() {
+    // No actualizar si la TV está sonando: se intenta en la próxima vuelta.
+    if (player::Sonando()) return;
+    // Consulta ligera: un archivo JSON crudo del repositorio, sin gastar el límite de la API de GitHub.
+    std::string json = Descargar(L"https://raw.githubusercontent.com/OLProducciones/ol-producciones-tv-cpp/main/version-cpp.json");
+    if (json.empty()) return; // sin internet; se intenta en la próxima vuelta
+    std::string tag = CampoJson(json, "version");
+    std::string url = CampoJson(json, "url");
+    if (tag.empty() || url.empty()) return;
     std::wstring tagW(tag.begin(), tag.end());
-    if (!tagW.empty() && tagW[0] == L'v') tagW = tagW.substr(1);
     if (!MasNueva(VERSION, tagW)) return;
-    // URL del primer asset (el instalador)
-    std::wstring url;
-    size_t pa = json.find("\"browser_download_url\"");
-    if (pa != std::string::npos) {
-        pa = json.find('"', pa + 22);
-        size_t f2 = json.find('"', pa + 1);
-        if (pa != std::string::npos && f2 != std::string::npos) {
-            std::string u = json.substr(pa + 1, f2 - pa - 1);
-            url.assign(u.begin(), u.end());
-        }
-    }
-    g_texto = L"Hay una versión nueva del Mix, la " + tagW + L". La versión que tienes es la " + VERSION + L".";
-    g_url = url;
+    g_texto = L"Hay una versión nueva de Ol Producciones TV, la " + tagW + L". La versión que tienes es la " + VERSION + L".";
+    g_url.assign(url.begin(), url.end());
     if (g_avisoHwnd && g_msg) PostMessageW(g_avisoHwnd, g_msg, 0, 0);
 }
 
@@ -80,8 +79,8 @@ void Iniciar(std::function<void(const std::wstring&, const std::wstring&)> avisa
     g_avisar = avisar;
     g_vivo = true;
     g_hilo = std::thread([] {
-        // Primera revisión al minuto de arrancar, y luego cada 90 minutos, aunque la ventana esté quieta.
-        for (int espera = 60; g_vivo; espera = 90 * 60) {
+        // Primera revisión al minuto de arrancar, y luego cada 5 minutos (regla del jefe).
+        for (int espera = 60; g_vivo; espera = 5 * 60) {
             for (int i = 0; i < espera && g_vivo; i++) Sleep(1000);
             if (!g_vivo) break;
             Revisar();
